@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoTracker | Business Intelligence</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <style>
+        :root {
+            --sidebar-width: 260px;
+            --primary-color: #4e73df;
+            --secondary-color: #858796;
+            --success-color: #1cc88a;
+            --info-color: #36b9cc;
+            --warning-color: #f6c23e;
+            --danger-color: #e74a3b;
+            --dark-bg: #222e3c;
+            --light-bg: #f8f9fc;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--light-bg);
+            color: #5a5c69;
+            overflow-x: hidden;
+        }
+
+        .sidebar {
+            width: var(--sidebar-width);
+            height: 100vh;
+            position: fixed;
+            background: var(--dark-bg);
+            color: rgba(255, 255, 255, 0.8);
+            padding-top: 1rem;
+            z-index: 1000;
+            transition: all 0.3s;
+        }
+
+        .sidebar-brand {
+            padding: 1.5rem 1rem;
+            text-align: center;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 0.05rem;
+            text-transform: uppercase;
+        }
+
+        .sidebar a {
+            padding: 1rem 1.5rem;
+            display: block;
+            color: rgba(255, 255, 255, 0.8);
+            text-decoration: none;
+            font-weight: 500;
+            transition: 0.2s;
+            border-left: 3px solid transparent;
+        }
+
+        .sidebar a:hover,
+        .sidebar a.active {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.1);
+            border-left-color: var(--primary-color);
+        }
+
+        .sidebar i {
+            width: 30px;
+            text-align: center;
+        }
+
+        .main-content {
+            margin-left: var(--sidebar-width);
+            padding: 2rem;
+            transition: margin-left 0.3s;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                margin-left: calc(-1 * var(--sidebar-width));
+            }
+
+            .main-content {
+                margin-left: 0;
+            }
+
+            .sidebar.show {
+                margin-left: 0;
+            }
+        }
+
+        .card {
+            border: none;
+            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
+            border-radius: 0.5rem;
+        }
+
+        .nav-top {
+            background: #fff;
+            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
+            margin-bottom: 2rem;
+            padding: 1rem 2rem;
+            border-radius: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .btn-primary:hover {
+            background-color: #2e59d9;
+            border-color: #2653d4;
+        }
+
+        .notification-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+
+        .badge-counter {
+            position: absolute;
+            transform: scale(0.7);
+            transform-origin: top right;
+            top: 0;
+            right: 0;
+            margin-top: -.25rem;
+            margin-right: -.25rem;
+        }
+    </style>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+
+<body>
+
+    {% if current_user.is_authenticated %}
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <i class="fas fa-laugh-wink rotate-n-15"></i> AutoTracker
+        </div>
+        <nav class="nav flex-column mt-3">
+            <a class="{% if request.path == '/' %}active{% endif %}" href="/">
+                <i class="fas fa-tachometer-alt"></i> Dashboard
+            </a>
+            <a class="{% if request.path == '/crm' %}active{% endif %}" href="/crm">
+                <i class="fas fa-users"></i> CRM & Customers
+            </a>
+            <a class="{% if request.path == '/subscriptions' %}active{% endif %}" href="/subscriptions">
+                <i class="fas fa-clipboard-list"></i> Subscriptions
+            </a>
+            <a class="{% if request.path == '/bills' %}active{% endif %}" href="/bills">
+                <i class="fas fa-file-invoice-dollar"></i> Bill Management
+            </a>
+            <a class="{% if request.path == '/social' %}active{% endif %}" href="/social">
+                <i class="fas fa-share-alt"></i> Social Scheduler
+            </a>
+            <a class="{% if request.path == '/chat' %}active{% endif %}" href="/chat">
+                <i class="fas fa-comments"></i> Customer Chat
+            </a>
+            <a class="{% if request.path == '/leads' %}active{% endif %}" href="/leads">
+                <i class="fas fa-search-location"></i> Lead Finder
+            </a>
+            <a class="{% if request.path == '/banking' %}active{% endif %}" href="/banking">
+                <i class="fas fa-university"></i> Banking Accounts
+            </a>
+            <div class="mt-5 border-top pt-3">
+                <a href="/logout" class="text-danger">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </nav>
+    </div>
+
+    <div class="main-content">
+        <div class="nav-top">
+            <h4 class="mb-0 text-gray-800">
+                {% block header %}Dashboard{% endblock %}
+            </h4>
+            <div class="d-flex align-items-center">
+                <div class="dropdown no-arrow mx-1">
+                    <a class="nav-link dropdown-toggle" href="#" id="alertsDropdown" role="button"
+                        data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                        <i class="fas fa-bell fa-fw"></i>
+                        <span class="badge bg-danger badge-counter" id="alert-count"></span>
+                    </a>
+                    <div class="dropdown-list dropdown-menu dropdown-menu-end shadow animated--grow-in"
+                        aria-labelledby="alertsDropdown">
+                        <h6 class="dropdown-header bg-primary text-white p-2">Alerts Center</h6>
+                        <div id="dropdown-alerts">
+                            <a class="dropdown-item text-center small text-gray-500" href="#">No new alerts</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="topbar-divider d-none d-sm-block border-end mx-3" style="height: 20px;"></div>
+                <span class="mr-2 d-none d-lg-inline text-gray-600 small">{{ current_user.username }}</span>
+                <img class="img-profile rounded-circle ms-2"
+                    src="https://ui-avatars.com/api/?name={{ current_user.username }}&background=random"
+                    style="width: 32px; height: 32px;">
+            </div>
+        </div>
+
+        <div id="notification-container" class="notification-toast"></div>
+        {% block content %}{% endblock %}
+    </div>
+    {% else %}
+    <!-- Public/Login Layout -->
+    <div class="container mt-5">
+        {% block public_content %}{% endblock %}
+    </div>
+    {% endif %}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Global CSRF Setup for Fetch
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        const originalFetch = window.fetch;
+        window.fetch = async (url, options = {}) => {
+            if (options.method && options.method.toUpperCase() === 'POST') {
+                options.headers = {
+                    ...options.headers,
+                    'X-CSRFToken': csrfToken
+                };
+            }
+            return originalFetch(url, options);
+        };
+
+        // Real-time Notification Logic
+        {% if current_user.is_authenticated %}
+        async function checkNotifications() {
+            try {
+                const res = await fetch('/api/stats/notifications');
+                if (!res.ok) return;
+                const alerts = await res.json();
+                const container = document.getElementById('notification-container');
+                const dropdown = document.getElementById('dropdown-alerts');
+                const badge = document.getElementById('alert-count');
+
+                if (alerts.length > 0) {
+                    badge.textContent = alerts.length;
+                    dropdown.innerHTML = '';
+
+                    alerts.forEach(alert => {
+                        const item = document.createElement('a');
+                        item.className = 'dropdown-item d-flex align-items-center';
+                        item.innerHTML = `
+                            <div class="me-3">
+                                <div class="icon-circle bg-${alert.type}">
+                                    <i class="fas fa-exclamation-triangle text-white"></i>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="font-weight-bold">${alert.message}</span>
+                            </div>
+                        `;
+                        dropdown.appendChild(item);
+                    });
+                } else {
+                    badge.textContent = '';
+                    dropdown.innerHTML = '<a class="dropdown-item text-center small text-gray-500" href="#">No new alerts</a>';
+                }
+            } catch (e) { console.error("Notification error", e); }
+        }
+
+        // Check every 10 seconds to reduce load
+        setInterval(checkNotifications, 10000);
+        checkNotifications();
+        {% endif %}
+    </script>
+</body>
+
+</html>

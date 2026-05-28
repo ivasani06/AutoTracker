@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoTracker Diagrams</title>
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: true, theme: 'neutral' });
+    </script>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 20px;
+            background: white;
+        }
+
+        .diagram-container {
+            margin-bottom: 50px;
+            border: 1px solid #ddd;
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        h2 {
+            border-bottom: 2px solid #333;
+            padding-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="diagram-container" id="system_architecture">
+        <h2>System Architecture</h2>
+        <pre class="mermaid">
+        graph TD
+            UI[Frontend: HTML5/CSS3/BS5/JS] <-> FC[Flask Controller]
+            FC <-> SA[SQLAlchemy ORM]
+            SA <-> DB[(SQLite DB)]
+            FC <-> OA[OpenAI API]
+            FC <-> TA[Twitter API]
+            FC <-> TW[Twilio WhatsApp]
+            FC <-> FR[FPDF Reporting]
+        </pre>
+    </div>
+
+    <div class="diagram-container" id="dfd">
+        <h2>Data Flow Diagram (DFD)</h2>
+        <pre class="mermaid">
+        graph LR
+            User((Business Owner)) -- Config/Posts --> AT[AutoTracker Pro]
+            Customer((Customer)) -- Chat Inquiry --> AT
+            AT -- Notifications --> Customer
+            AT -- Analytics --> User
+            AT -- Post Request --> SM((Social Media API))
+            AT -- Query --> AI((OpenAI API))
+            AI -- Response --> AT
+        </pre>
+    </div>
+
+    <div class="diagram-container" id="use_case">
+        <h2>Use Case Diagram</h2>
+        <pre class="mermaid">
+        graph TD
+            subgraph UseCases
+                UC1(Manage CRM)
+                UC2(Track Subscriptions)
+                UC3(Schedule Social Posts)
+                UC4(Automate Payments)
+                UC5(Generate Reports)
+                UC6(Send Support Chat)
+                UC7(View Portal)
+            end
+            
+            BO[Business Owner] --> UC1
+            BO --> UC2
+            BO --> UC3
+            BO --> UC4
+            BO --> UC5
+            
+            C[Customer] --> UC6
+            C --> UC7
+        </pre>
+    </div>
+
+    <div class="diagram-container" id="class_diagram">
+        <h2>Class Diagram</h2>
+        <pre class="mermaid">
+        classDiagram
+            User "1" *-- "*" SocialConnection
+            User "1" *-- "1" UserSettings
+            User "1" *-- "*" BankAccount
+            User "1" *-- "*" Customer
+            User "1" *-- "*" SocialPost
+            Customer "1" *-- "*" Subscription
+            Customer "1" *-- "*" Bill
+            Customer "1" *-- "*" ChatMessage
+            Subscription --> BankAccount : uses
+            Bill --> BankAccount : uses
+
+            class User{
+                +int id
+                +string username
+            }
+            class Customer{
+                +int id
+                +string name
+                +string status
+            }
+            class Subscription{
+                +int id
+                +float cost
+                +datetime next_renewal
+            }
+        </pre>
+    </div>
+
+    <div class="diagram-container" id="activity_diagram">
+        <h2>Activity Diagram (Billing Flow)</h2>
+        <pre class="mermaid">
+        graph TD
+            A[Start] --> B{Bill Due?}
+            B -- Yes --> C{Auto-Pay?}
+            B -- No --> Z[End]
+            C -- Yes --> D{Balance OK?}
+            C -- No --> E[Manual Notification]
+            D -- Yes --> F[Deduct balance]
+            D -- No --> G[Insufficient Alert]
+            F --> H[Mark Paid]
+            G --> Z
+            H --> Z
+            E --> Z
+        </pre>
+    </div>
+
+    <div class="diagram-container" id="er_diagram">
+        <h2>ER Diagram</h2>
+        <pre class="mermaid">
+        erDiagram
+            USER ||--o{ CUSTOMER : owns
+            USER ||--o{ SOCIAL_CONNECTION : manages
+            USER ||--o{ BANK_ACCOUNT : has
+            USER ||--o{ SOCIAL_POST : schedules
+            CUSTOMER ||--o{ SUBSCRIPTION : has
+            CUSTOMER ||--o{ BILL : has
+            CUSTOMER ||--o{ CHAT_MESSAGE : sends
+            SUBSCRIPTION ||--o| BANK_ACCOUNT : uses
+            BILL ||--o| BANK_ACCOUNT : uses
+        </pre>
+    </div>
+</body>
+
+</html>

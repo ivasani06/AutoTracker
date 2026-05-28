@@ -1,0 +1,233 @@
+{% extends 'layout.html' %}
+{% block header %}Bill Management{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between bg-white">
+                <h6 class="m-0 font-weight-bold text-primary">Pending & Paid Bills</h6>
+                <div>
+                    <button class="btn btn-sm btn-success shadow-sm me-2" onclick="showAddBillModal()">
+                        <i class="fas fa-plus fa-sm text-white-50"></i> Add Bill
+                    </button>
+                    <a href="/api/bills/report/pdf" class="btn btn-sm btn-primary shadow-sm">
+                        <i class="fas fa-download fa-sm text-white-50"></i> Generate Report
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
+                        <thead>
+                            <tr>
+                                <th>Category</th>
+                                <th>Amount</th>
+                                <th>Due Date</th>
+                                <th>Status</th>
+                                <th>Auto-Pay</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for bill in bills %}
+                            <tr>
+                                <td>
+                                    <span class="badge bg-light text-dark border">{{ bill.category }}</span>
+                                </td>
+                                <td>₹{{ "{:,.2f}".format(bill.amount) }}</td>
+                                <td>
+                                    {% if bill.due_date < now and bill.status=='Unpaid' %} <span
+                                        class="text-danger fw-bold">{{ bill.due_date.strftime('%Y-%m-%d') }}
+                                        (Overdue)</span>
+                                        {% else %}
+                                        {{ bill.due_date.strftime('%Y-%m-%d') }}
+                                        {% endif %}
+                                </td>
+                                <td>
+                                    {% if bill.status == 'Paid' %}
+                                    <span class="badge bg-success">Paid</span>
+                                    {% elif bill.status == 'Unpaid' %}
+                                    <span class="badge bg-warning text-dark">Unpaid</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">Overdue</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input autopay-toggle" type="checkbox"
+                                            data-id="{{ bill.id }}" {% if bill.auto_pay %}checked{% endif %}>
+                                        <label class="form-check-label small">Auto</label>
+                                    </div>
+                                    {% if bill.auto_pay %}
+                                    <select class="form-select form-select-sm mt-1 account-select"
+                                        data-id="{{ bill.id }}" style="width: 120px;">
+                                        <option value="">Select Account</option>
+                                        {% for acc in accounts %}
+                                        <option value="{{ acc.id }}" {% if bill.bank_account_id==acc.id %}selected{%
+                                            endif %}>
+                                            {{ acc.account_name }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if bill.status == 'Unpaid' %}
+                                    <button class="btn btn-success btn-sm pay-btn" data-id="{{ bill.id }}">
+                                        <i class="fas fa-check"></i> Pay
+                                    </button>
+                                    {% else %}
+                                    <button class="btn btn-secondary btn-sm" disabled>
+                                        <i class="fas fa-check-double"></i> Paid
+                                    </button>
+                                    {% endif %}
+                                    <button class="btn btn-danger btn-sm ms-1" onclick="deleteBill({{ bill.id }})"><i
+                                            class="fas fa-trash"></i></button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bill Modal -->
+<div class="modal fade" id="billModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Bill</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label>Category</label>
+                    <select class="form-select" id="b_category">
+                        <option value="Utility">Utility</option>
+                        <option value="Business">Business</option>
+                        <option value="Services">Services</option>
+                        <option value="Rent">Rent</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label>Amount</label>
+                    <input type="number" step="0.01" class="form-control" id="b_amount">
+                </div>
+                <div class="mb-3">
+                    <label>Due Date</label>
+                    <input type="date" class="form-control" id="b_due">
+                </div>
+                <div class="mb-3">
+                    <label>Select Customer</label>
+                    <select class="form-select" id="b_customer_id">
+                        {% for c in customers %}
+                        <option value="{{ c.id }}">{{ c.name }} ({{ c.email }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="saveBill()">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let billModal;
+    document.addEventListener('DOMContentLoaded', () => {
+        billModal = new bootstrap.Modal(document.getElementById('billModal'));
+    });
+
+    function showAddBillModal() {
+        document.getElementById('b_amount').value = '';
+        document.getElementById('b_due').value = '';
+        billModal.show();
+    }
+
+    async function saveBill() {
+        const data = {
+            category: document.getElementById('b_category').value,
+            amount: document.getElementById('b_amount').value,
+            due_date: document.getElementById('b_due').value,
+            customer_id: document.getElementById('b_customer_id').value
+        };
+
+        try {
+            const res = await fetch('/api/bills/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            if (res.ok) location.reload();
+            else alert('Error saving bill');
+        } catch (e) { console.error(e); }
+    }
+
+    async function deleteBill(id) {
+        if (!confirm('Delete this bill?')) return;
+        try {
+            const res = await fetch(`/api/bills/${id}/delete`, { method: 'POST' });
+            if (res.ok) location.reload();
+        } catch (e) { console.error(e); }
+    }
+
+    document.querySelectorAll('.autopay-toggle').forEach(toggle => {
+        toggle.addEventListener('change', async () => {
+            const id = toggle.dataset.id;
+            const auto_pay = toggle.checked;
+            const bank_account_id = auto_pay ? null : null; // Logic handled by toggle_bill_autopay in app.py
+
+            try {
+                const res = await fetch(`/api/bills/${id}/auto-pay`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ auto_pay, bank_account_id })
+                });
+                if (res.ok) location.reload();
+            } catch (e) { console.error(e); }
+        });
+    });
+
+    document.querySelectorAll('.account-select').forEach(select => {
+        select.addEventListener('change', async () => {
+            const id = select.dataset.id;
+            const bank_account_id = select.value;
+
+            try {
+                const res = await fetch(`/api/bills/${id}/auto-pay`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ auto_pay: true, bank_account_id })
+                });
+                if (res.ok) location.reload();
+            } catch (e) { console.error(e); }
+        });
+    });
+
+    document.querySelectorAll('.pay-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            if (!confirm('Confirm payment for this bill?')) return;
+
+            const id = btn.dataset.id;
+            try {
+                const res = await fetch(`/api/bills/${id}/pay`, { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Payment failed');
+                }
+            } catch (e) {
+                console.error(e);
+                alert('Error processing payment');
+            }
+        });
+    });
+</script>
+{% endblock %}

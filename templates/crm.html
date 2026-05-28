@@ -1,0 +1,208 @@
+{% extends 'layout.html' %}
+{% block content %}
+<div class="card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3>Customer Relationship Management</h3>
+        <button class="btn btn-primary btn-sm" onclick="showAddModal()"><i class="fas fa-plus me-1"></i> Add New
+            Client</button>
+    </div>
+
+    <div class="input-group mb-4">
+        <span class="input-group-text bg-white border-end-0"><i class="fas fa-search text-muted"></i></span>
+        <input type="text" id="customerSearch" class="form-control border-start-0"
+            placeholder="Search customers by name, email or phone..." onkeyup="searchCRM()">
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>WhatsApp/Phone</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="crmBody">
+                {% for customer in customers %}
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <div class="rounded-circle bg-light p-2 me-3"><i class="fas fa-user text-secondary"></i>
+                            </div>
+                            <strong>{{ customer.name }}</strong>
+                        </div>
+                    </td>
+                    <td>{{ customer.email }}</td>
+                    <td>
+                        {% if customer.whatsapp_number %}
+                        <i class="fab fa-whatsapp text-success me-1"></i> {{ customer.whatsapp_number }}<br>
+                        {% endif %}
+                        <small class="text-muted">{{ customer.phone }}</small>
+                    </td>
+                    <td>
+                        <span
+                            class="badge {% if customer.status == 'Active' %}bg-success{% elif customer.status == 'Lead' %}bg-info{% else %}bg-secondary{% endif %}">
+                            {{ customer.status }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="btn-group">
+                            <button class="btn btn-sm btn-outline-secondary"
+                                onclick='editCustomer({{ customer|tojson }})'><i class="fas fa-edit"></i></button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteCustomer({{ customer.id }})"><i
+                                    class="fas fa-trash"></i></button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Customer Modal -->
+<div class="modal fade" id="customerModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">Add Client</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="c_id">
+                <div class="mb-3">
+                    <label>Name</label>
+                    <input type="text" class="form-control" id="c_name">
+                </div>
+                <div class="mb-3">
+                    <label>Email</label>
+                    <input type="email" class="form-control" id="c_email">
+                </div>
+                <div class="mb-3">
+                    <label>WhatsApp Number (Direct Contact)</label>
+                    <input type="text" class="form-control" id="c_whatsapp" placeholder="+91...">
+                </div>
+                <div class="mb-3">
+                    <label>Phone</label>
+                    <input type="text" class="form-control" id="c_phone">
+                </div>
+                <div class="mb-3">
+                    <label>Status</label>
+                    <select class="form-select" id="c_status">
+                        <option value="Active">Active</option>
+                        <option value="Lead">Lead</option>
+                        <option value="Inactive">Inactive</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label>Address</label>
+                    <input type="text" class="form-control" id="c_address">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="saveCustomer()">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let customerModal;
+    document.addEventListener('DOMContentLoaded', () => {
+        customerModal = new bootstrap.Modal(document.getElementById('customerModal'));
+    });
+
+    function showAddModal() {
+        document.getElementById('modalTitle').innerText = 'Add Client';
+        document.getElementById('c_id').value = '';
+        document.getElementById('c_name').value = '';
+        document.getElementById('c_email').value = '';
+        document.getElementById('c_whatsapp').value = '';
+        document.getElementById('c_phone').value = '';
+        document.getElementById('c_status').value = 'Active';
+        document.getElementById('c_address').value = '';
+        customerModal.show();
+    }
+
+    function editCustomer(data) {
+        document.getElementById('modalTitle').innerText = 'Edit Client';
+        document.getElementById('c_id').value = data.id;
+        document.getElementById('c_name').value = data.name;
+        document.getElementById('c_email').value = data.email;
+        document.getElementById('c_whatsapp').value = data.whatsapp_number || '';
+        document.getElementById('c_phone').value = data.phone;
+        document.getElementById('c_status').value = data.status;
+        document.getElementById('c_address').value = data.address || '';
+        customerModal.show();
+    }
+
+    async function saveCustomer() {
+        const id = document.getElementById('c_id').value;
+        const data = {
+            name: document.getElementById('c_name').value,
+            email: document.getElementById('c_email').value,
+            phone: document.getElementById('c_phone').value,
+            whatsapp_number: document.getElementById('c_whatsapp').value,
+            status: document.getElementById('c_status').value,
+            address: document.getElementById('c_address').value
+        };
+
+        const url = id ? `/api/customers/${id}/update` : '/api/customers/add';
+
+        try {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            if (res.ok) location.reload();
+            else {
+                const err = await res.json();
+                alert('Error saving customer: ' + (err.error || res.statusText));
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    async function deleteCustomer(id) {
+        if (!confirm('Are you sure you want to delete this client?')) return;
+        try {
+            const res = await fetch(`/api/customers/${id}/delete`, { method: 'POST' });
+            if (res.ok) location.reload();
+        } catch (e) { console.error(e); }
+    }
+
+    async function searchCRM() {
+        const q = document.getElementById('customerSearch').value;
+        const res = await fetch(`/api/customers/search?q=${q}`);
+        const data = await res.json();
+
+        let html = '';
+        data.forEach(c => {
+            const badgeClass = c.status === 'Active' ? 'bg-success' : (c.status === 'Lead' ? 'bg-info' : 'bg-secondary');
+            // Note: For search results, we lose the 'edit' full object capability unless we fetch it. 
+            // For simplicity, disabling edit in search results or passing basic data.
+            html += `
+        <tr>
+            <td>
+                <div class="d-flex align-items-center">
+                    <div class="rounded-circle bg-light p-2 me-3"><i class="fas fa-user text-secondary"></i></div>
+                    <strong>${c.name}</strong>
+                </div>
+            </td>
+            <td>${c.email}</td>
+            <td>${c.phone}</td>
+            <td><span class="badge ${badgeClass}">${c.status}</span></td>
+            <td>
+                <div class="btn-group">
+                   <button class="btn btn-sm btn-outline-danger" onclick="deleteCustomer(${c.id})"><i class="fas fa-trash"></i></button>
+                </div>
+            </td>
+        </tr>`;
+        });
+        document.getElementById('crmBody').innerHTML = html;
+    }
+</script>
+{% endblock %}

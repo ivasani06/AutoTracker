@@ -1,0 +1,202 @@
+{% extends 'layout.html' %}
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="card p-4 mb-4">
+        <h3 class="mb-4">Business & Contact Finder <span class="badge bg-danger fs-6">Lead Engine</span></h3>
+        <div class="row g-3">
+            <div class="col-md-5">
+                <label class="form-label fw-bold">Industry / Category</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="fas fa-briefcase"></i></span>
+                    <input type="text" id="category" class="form-control" placeholder="e.g. Logistics, Retail, Lawyer">
+                </div>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label fw-bold">Target Location</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="fas fa-location-dot"></i></span>
+                    <input type="text" id="location" class="form-control" placeholder="City or Zip Code">
+                </div>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label d-none d-md-block">&nbsp;</label>
+                <button onclick="findLeads()" class="btn btn-primary w-100 fw-bold">
+                    <i class="fas fa-search-location me-2"></i>Explore
+                </button>
+                <div class="mt-2 text-center">
+                    <a href="#" onclick="useMyLocation(); return false;" class="small text-primary"><i
+                            class="fas fa-crosshairs"></i> Use My Location</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card scroll-area" style="height: 500px; overflow-y: auto;">
+                <div class="card-header bg-white sticky-top fw-bold">
+                    Search Results
+                </div>
+                <div id="results-list" class="list-group list-group-flush">
+                    <div class="p-4 text-center text-muted">
+                        <i class="fas fa-map-marked-alt fa-3x mb-3 opacity-25"></i>
+                        <p>Enter a category and location to generate real-time business leads.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="card h-100">
+                <div id="map" style="height: 500px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let map;
+    let markers = [];
+
+    // Initialize map with Leaflet (Free alternative to Google Maps for immediate usage)
+    function initMap() {
+        map = L.map('map').setView([28.6139, 77.2090], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+    }
+
+    async function findLeads(lat = null, lng = null) {
+        let cat = document.getElementById('category').value;
+        let loc = document.getElementById('location').value;
+
+        let query = "";
+        if (lat && lng) {
+            query = `category=${cat}&lat=${lat}&lng=${lng}&location=Current Location`;
+            document.getElementById('location').value = "Current Location";
+        } else {
+            if (!cat || !loc) {
+                alert("Please provide both category and location.");
+                return;
+            }
+            query = `category=${cat}&location=${loc}`;
+        }
+
+        const btn = document.querySelector('button[onclick="findLeads()"]');
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Searching...';
+        btn.disabled = true;
+
+        try {
+            const res = await fetch(`/api/search-businesses?${query}`);
+            const data = await res.json();
+
+            let html = '';
+
+            // Clear previous markers
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+
+            if (data.length > 0) {
+                // Adjust map view to the first result's approx area
+                map.panTo([data[0].lat, data[0].lng]);
+            }
+
+            data.forEach(item => {
+                // Update List
+                html += `
+            <div class="list-group-item list-group-item-action p-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h6 class="mb-1 text-primary fw-bold text-uppercase">${item.name}</h6>
+                    <button class="btn btn-sm btn-outline-primary border add-btn" 
+                        onclick="addToCRM(this, '${item.name.replace(/'/g, "\\'")}', '${item.phone}', '${item.address.replace(/'/g, "\\'")}')">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+                <p class="mb-1 text-dark"><strong>📞 ${item.phone}</strong></p>
+                <small class="text-muted"><i class="fas fa-map-pin me-1"></i>${item.address}</small>
+            </div>`;
+
+                // Update Map
+                const marker = L.marker([item.lat, item.lng]).addTo(map)
+                    .bindPopup(`<b>${item.name}</b><br>${item.phone}`);
+                markers.push(marker);
+            });
+
+            document.getElementById('results-list').innerHTML = html;
+        } catch (e) {
+            console.error(e);
+            alert("Error fetching leads. Check server logs.");
+        } finally {
+            btn.innerHTML = '<i class="fas fa-search-location me-2"></i>Explore';
+            btn.disabled = false;
+        }
+    }
+
+    function useMyLocation() {
+        if (navigator.geolocation) {
+            const btn = document.querySelector('a[onclick="useMyLocation(); return false;"]');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Locating...';
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    btn.innerHTML = originalText;
+                    findLeads(lat, lng);
+                },
+                () => {
+                    alert("Unable to retrieve your location.");
+                    btn.innerHTML = originalText;
+                }
+            );
+        } else {
+            alert("Geolocation is not supported by this browser.");
+        }
+    }
+
+    async function addToCRM(btn, name, phone, address) {
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        btn.disabled = true;
+
+        const email = `contact@${name.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
+
+        try {
+            const res = await fetch('/api/customers/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: name,
+                    phone: phone,
+                    email: email,
+                    address: address,
+                    status: 'Lead',
+                    whatsapp_number: phone // Assume it's WhatsApp ready for demo
+                })
+            });
+
+            const result = await res.json();
+            if (result.success) {
+                btn.classList.remove('btn-outline-primary');
+                btn.classList.add('btn-success');
+                btn.innerHTML = '<i class="fas fa-check"></i>';
+                btn.title = "Added to CRM";
+
+                // Show a brief notification if layout supports it
+                alert(`✅ ${name} added! You can now chat with them in 'Customer Chat'.`);
+            } else {
+                alert("Error: " + (result.error || "Could not add lead."));
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+            }
+        } catch (e) {
+            console.error(e);
+            alert("Failed to connect to server.");
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+        }
+    }
+
+    window.onload = initMap;
+</script>
+{% endblock %}
